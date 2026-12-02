@@ -515,7 +515,7 @@ export class NodeRegistry {
       args.push("-i", cfg.identity_file);
     }
     if (cfg.strict_host_key_checking === false) {
-      args.push("-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null");
+      args.push("-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR");
     }
     if (Array.isArray(cfg.ssh_options)) {
       for (const opt of cfg.ssh_options) {
@@ -608,7 +608,7 @@ export class NodeRegistry {
     };
   }
 
-  _runSshCommand(cfg, { command, cwd, env, timeout_ms, session_id, max_output_bytes }) {
+  _runSshCommand(cfg, { command, cwd, env, timeout_ms, session_id, login = true, max_output_bytes }) {
     if (typeof command !== "string" || !command.trim()) {
       throw new Error("Parameter 'command' must be a non-empty string.");
     }
@@ -630,6 +630,11 @@ export class NodeRegistry {
 
     const pwdMarker = `__HOST_REPL_SSH_PWD_${crypto.randomBytes(6).toString("hex")}__`;
     const parts = [];
+    if (login !== false) {
+      parts.push(
+        '{ [ -f "$HOME/.bash_profile" ] && . "$HOME/.bash_profile" || [ -f "$HOME/.profile" ] && . "$HOME/.profile"; } >/dev/null 2>&1 || true; [ -d "$HOME/.local/bin" ] && case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH"; export PATH ;; esac'
+      );
+    }
     if (envPrefix) parts.push(envPrefix);
     if (effectiveCwd) parts.push(`cd ${shellQuotePosix(effectiveCwd)} || exit 1`);
     parts.push(command);
